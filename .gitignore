@@ -1,0 +1,16 @@
+# Dipendenze installate
+node_modules/
+
+# Build e coverage
+dist/
+coverage/
+
+# Variabili d'ambiente
+.env
+.env.*
+!.env.example
+
+# File generati dal sistema operativo e dall'editor
+.DS_Store
+Thumbs.db
+.vscode/
