@@ -19,6 +19,7 @@ export default {
     software: 'Logiciel',
     startup: 'Startup',
     gadgets: 'Gadgets',
+    other: 'Autre',
     sectionTitle: 'Dernière heure tech',
     noResults: 'Aucune actualité trouvée.',
     loadMore: 'Charger plus de news'
@@ -28,10 +29,11 @@ export default {
     saveForLater: 'Enregistrer pour plus tard'
   },
   aiSummaryModal: {
-    title: 'Résumé IA',
+    title: 'Résumé de démonstration',
+    disclaimer: 'Ceci est un texte de démonstration fixe, pas un résumé généré par IA.',
     trendAnalysis: 'Analyse des tendances pour {category}',
     marketImpact: 'Aperçu de l’impact sur le marché',
-    futureProspetcs: 'Perspectives futures'
+    futureProspects: 'Perspectives futures'
   },
   footer: {
     copyright: '© 2026 Editoriale Tongue S.p.A. - Tous droits réservés.'

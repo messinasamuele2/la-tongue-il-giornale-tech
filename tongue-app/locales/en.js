@@ -19,6 +19,7 @@ export default {
     software: 'Software',
     startup: 'Startup',
     gadgets: 'Gadgets',
+    other: 'Other',
     sectionTitle: 'Tech latest',
     noResults: 'No news found.',
     loadMore: 'Load more news'
@@ -28,10 +29,11 @@ export default {
     saveForLater: 'Save for later'
   },
   aiSummaryModal: {
-    title: 'AI Summary',
+    title: 'Demonstration summary',
+    disclaimer: 'This is a fixed demonstration, not an AI-generated summary.',
     trendAnalysis: 'Trend analysis for {category}',
     marketImpact: 'Market impact overview',
-    futureProspetcs: 'Future prospects'
+    futureProspects: 'Future prospects'
   },
   footer: {
     copyright: '© 2026 Editoriale Tongue S.p.A. - All rights reserved.'

@@ -1,0 +1,4 @@
+[build]
+  base = "tongue-app"
+  command = "npm run build"
+  publish = "dist"

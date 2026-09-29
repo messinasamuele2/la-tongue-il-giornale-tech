@@ -7,6 +7,7 @@ export default class NewsController {
     this.model = model;
     this.view = view;
     this.i18nService = i18nService;
+    this.searchQuery = '';
 
     // Bind this to the handler so it retains context
     this.handleLoadMore = this.handleLoadMore.bind(this);
@@ -30,8 +31,6 @@ export default class NewsController {
 
       // 1. Fetch ~500 top story IDs
       const ids = await this.api.getTopStoriesIds();
-      console.log('[NewsController] Top story IDs received:', ids);
-
       // 2. Store them in the model
       this.model.setAllStoryIds(ids);
 
@@ -61,7 +60,11 @@ export default class NewsController {
       let collectedStories = [];
 
       // Loop until we have enough stories or run out of IDs
-      while (collectedStories.length < storiesToDisplay && this.model.hasMoreStories()) {
+      while (
+        collectedStories.filter(story =>
+          this.model.activeFilter === 'all' || story.category === this.model.activeFilter
+        ).length < storiesToDisplay && this.model.hasMoreStories()
+      ) {
         // 1. Get the next page of IDs from the model
         const nextIds = this.model.getNextPageIds();
         if (nextIds.length === 0) break; // Stop if no more IDs are available
@@ -78,34 +81,40 @@ export default class NewsController {
             });
           }
         });
-        const stories = await Promise.all(storyPromises);
-        console.log('[NewsController] Raw stories fetched:', stories);
+        const settledStories = await Promise.allSettled(storyPromises);
+        const stories = settledStories
+          .filter(result => result.status === 'fulfilled')
+          .map(result => result.value);
 
         // 4. Filter for valid stories (not null, correct type, has URL and title)
-        const validStories = stories.filter(story => story && story.type === 'story' && story.url && story.title);
-        console.log('[NewsController] Valid stories after filter:', validStories);
+        const validStories = stories
+          .filter(story => story && story.type === 'story' && story.url && story.title)
+          .map(story => ({
+            ...story,
+            category: this._deriveCategory(story.title)
+          }));
 
         // Add valid stories to our collection
         if (validStories.length > 0) {
           collectedStories.push(...validStories);
         }
+
+        const matchingStories = collectedStories.filter(story =>
+          this.model.activeFilter === 'all' || story.category === this.model.activeFilter
+        );
+        if (matchingStories.length >= storiesToDisplay) break;
       }
 
-      // We might have collected more than needed, so we only take what we need.
-      const storiesForThisBatch = collectedStories.slice(0, storiesToDisplay);
-
-      // Assign a category to each story before adding to model
-      const categories = ['AI', 'Cybersecurity', 'Web Dev', 'Hardware', 'Software', 'Startup', 'Gadgets'];
-      const storiesWithCategory = storiesForThisBatch.map(story => {
-        return { ...story, category: categories[Math.floor(Math.random() * categories.length)] };
-      });
-
-      console.log('[NewsController] Stories ready for render:', storiesWithCategory);
+      // Under a category filter, keep fetching until enough matching stories are found.
+      const storiesForThisBatch = this.model.activeFilter === 'all'
+        ? collectedStories.slice(0, storiesToDisplay)
+        : collectedStories;
 
       // 5. Update model and view with the collected stories
-      if (storiesWithCategory.length > 0) {
-        this.model.addStories(storiesWithCategory);
-        this.view.renderStories(storiesWithCategory);
+      if (storiesForThisBatch.length > 0) {
+        this.model.addStories(storiesForThisBatch);
+        const storiesToRender = this._filterStories(storiesForThisBatch);
+        this.view.renderStories(storiesToRender);
       }
 
       // 6. Update UI state
@@ -138,24 +147,12 @@ export default class NewsController {
    * @param {string} query 
    */
   handleSearch(query) {
+    this.searchQuery = query.toLowerCase().trim();
     this.view.clearStories();
     this.view.toggleNoResults(false);
 
-    const lowerQuery = query.toLowerCase().trim();
-
-    if (!lowerQuery) {
-      // Re-render all loaded stories
-      this.view.renderStories(this.model.stories);
-      this.view.toggleLoadMoreButton(this.model.hasMoreStories());
-      return;
-    }
-
-    // Hide load more during search
-    this.view.toggleLoadMoreButton(false);
-
-    const filtered = this.model.stories.filter(s =>
-      s && s.title && s.title.toLowerCase().includes(lowerQuery)
-    );
+    const filtered = this._filterStories(this.model.stories);
+    this.view.toggleLoadMoreButton(this.searchQuery ? false : this.model.hasMoreStories());
 
     if (filtered.length === 0) {
       this.view.toggleNoResults(true);
@@ -174,19 +171,43 @@ export default class NewsController {
     this.view.toggleNoResults(false);
     this.model.activeFilter = category; // Store current filter
 
-    let storiesToRender;
+    const storiesToRender = this._filterStories(this.model.stories);
 
-    if (category === 'all') {
-      storiesToRender = this.model.stories;
-      this.view.toggleLoadMoreButton(this.model.hasMoreStories());
-    } else {
-      storiesToRender = this.model.stories.filter(s => s && s.category === category);
-      // Hide "Load More" when a filter is active, as it would load non-filtered items
-      this.view.toggleLoadMoreButton(false);
-    }
+    // Loading remains available so a filter can find stories beyond the current batch.
+    this.view.toggleLoadMoreButton(this.model.hasMoreStories());
 
     this.view.renderStories(storiesToRender);
     if (storiesToRender.length === 0) this.view.toggleNoResults(true);
+  }
+
+  /**
+   * Derives a category from the story title. Hacker News does not provide one.
+   * @param {string} title
+   * @returns {string}
+   */
+  _deriveCategory(title) {
+    const normalizedTitle = title.toLowerCase();
+    const categoryKeywords = [
+      ['Cybersecurity', /\b(cyber\s?security|security|vulnerabilit(?:y|ies)|breach|malware|ransomware|phishing|exploit|privacy)\b/],
+      ['AI', /\b(ai|artificial intelligence|machine learning|deep learning|neural network|llm|gpt|openai|chatbot)\b/],
+      ['Web Dev', /\b(web development|frontend|front-end|backend|back-end|javascript|typescript|react|vue|angular|css|html|browser)\b/],
+      ['Hardware', /\b(hardware|chip|semiconductor|cpu|gpu|processor|laptop|smartphone|iphone|android|robot)\b/],
+      ['Startup', /\b(startup|venture|funding|founder|entrepreneur)\b/],
+      ['Gadgets', /\b(gadget|wearable|smartwatch|console|gaming|headphones)\b/],
+      ['Software', /\b(software|linux|database|api|github|programming|developer|app|operating system)\b/]
+    ];
+
+    const matchingCategory = categoryKeywords.find(([, keywords]) => keywords.test(normalizedTitle));
+    return matchingCategory ? matchingCategory[0] : 'Other';
+  }
+
+  _filterStories(stories) {
+    return stories.filter(story => {
+      if (!story) return false;
+      const matchesCategory = this.model.activeFilter === 'all' || story.category === this.model.activeFilter;
+      const matchesSearch = !this.searchQuery || (story.title && story.title.toLowerCase().includes(this.searchQuery));
+      return matchesCategory && matchesSearch;
+    });
   }
 
   /**
@@ -196,7 +217,7 @@ export default class NewsController {
   _initI18nEventListeners() {
     document.addEventListener('languageChange', () => {
       this.view.clearStories();
-      this.view.renderStories(this.model.stories); // Re-render all stories with new language
+      this.view.renderStories(this._filterStories(this.model.stories));
     });
   }
 }

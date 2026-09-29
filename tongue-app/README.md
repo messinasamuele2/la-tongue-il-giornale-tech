@@ -25,8 +25,9 @@ Il progetto è pensato per essere leggero, ordinato e facilmente estendibile, co
 - recupera le ultime news da Hacker News
 - mostra le card con autore, data, dominio e categoria
 - supporta ricerca, filtri per categoria e caricamento progressivo
-- include loader e skeleton per evitare schermate vuote
+- include un loader per evitare schermate vuote
 - gestisce localizzazione e formattazione delle date
+- assegna le categorie in modo deterministico in base alle parole chiave del titolo
 
 ### Tecnologie
 
@@ -50,21 +51,11 @@ Questa scelta mantiene separate le responsabilità e rende il codice più sempli
 
 ---
 
-## Screenshot
-
-Se vuoi arricchire il README, inserisci qui uno o più screenshot dell’interfaccia finale nella cartella `img/`.
-
-> Suggerimento: aggiungi immagini come `img/home.png` e `img/detail.png` e poi linkale qui con Markdown.
-
----
-
 ## Demo online
 
-**Link da mostrare in modo ben visibile:**
+La demo online è disponibile su [https://tongue-tech-news-demo.netlify.app/](https://tongue-tech-news-demo.netlify.app/).
 
-[https://tongue-tech-news-demo.netlify.app/](https://tongue-tech-news-demo.netlify.app/)
-
-> Se questo non è ancora il link finale, sostituiscilo con l’URL reale del deploy prima della consegna.
+> Il riepilogo mostrato al passaggio del mouse è un testo dimostrativo fisso: non viene generato né analizzato da un modello AI.
 
 ---
 
@@ -80,11 +71,11 @@ Assicurati di avere [Node.js](https://nodejs.org/) installato sulla tua macchina
 
 1. Clona il repository
    ```sh
-   git clone https://github.com/YOUR-USERNAME/tongue-app.git
+   git clone https://github.com/messinasamuele2/la-tongue-il-giornale-tech.git
    ```
 2. Entra nella directory del progetto
    ```sh
-   cd tongue-app
+   cd la-tongue-il-giornale-tech/tongue-app
    ```
 3. Installa le dipendenze NPM
    ```sh
@@ -115,7 +106,10 @@ L’applicazione è pronta per essere distribuita su servizi come **Netlify**, *
 Impostazioni consigliate per il deploy:
 
 - **Build command**: `npm run build`
+- **Base directory**: `tongue-app`
 - **Publish directory**: `dist`
+
+Queste impostazioni sono già salvate in `netlify.toml`: Netlify deve eseguire il build nella sottocartella `tongue-app` e pubblicare la relativa cartella `dist`.
 
 Se il progetto viene pubblicato su GitHub Pages o un hosting diverso, aggiorna il link demo sopra con quello definitivo.
 

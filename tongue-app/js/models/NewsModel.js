@@ -32,14 +32,6 @@ export default class NewsModel {
   }
 
   /**
-   * This method is no longer needed as getNextPageIds advances the pointer.
-   * It's commented out to reflect its removal from the logic.
-   */
-  // incrementPage() {
-  //   this.currentPage++;
-  // }
-
-  /**
    * Adds newly fetched stories to the model's state.
    * @param {Object[]} newStories 
    */
