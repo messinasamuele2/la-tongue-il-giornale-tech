@@ -1,3 +1,5 @@
+export const MAX_FETCH_ATTEMPTS = 5;
+
 /**
  * Controller class to orchestrate API, Model, and View.
  */
@@ -44,9 +46,12 @@ export default class NewsController {
   }
 
   /**
-   * Orchestrates the loading of the next batch of stories.
-   * This version is more robust: it continues fetching IDs in batches
-   * until it has collected enough valid stories to display, ensuring a more consistent UX.
+   * Loads at most MAX_FETCH_ATTEMPTS batches for one user action.
+   *
+   * A category can be rare in the Hacker News feed, so searching until the
+   * target is reached would make one click issue an unpredictable number of
+   * requests. The model pointer is intentionally kept between calls: the
+   * next click can continue from the next unvisited IDs.
    */
   async loadNextBatch(options = {}) {
     const { showLoading = true } = options;
@@ -59,17 +64,20 @@ export default class NewsController {
       const storiesToDisplay = 10;
       let collectedStories = [];
 
-      // Loop until we have enough stories or run out of IDs
-      while (
-        collectedStories.filter(story =>
+      for (let attempt = 0; attempt < MAX_FETCH_ATTEMPTS; attempt += 1) {
+        const matchingStories = collectedStories.filter(story =>
           this.model.activeFilter === 'all' || story.category === this.model.activeFilter
-        ).length < storiesToDisplay && this.model.hasMoreStories()
-      ) {
+        );
+
+        if (matchingStories.length >= storiesToDisplay || !this.model.hasMoreStories()) {
+          break;
+        }
+
         // 1. Get the next page of IDs from the model
         const nextIds = this.model.getNextPageIds();
-        if (nextIds.length === 0) break; // Stop if no more IDs are available
+        if (nextIds.length === 0) break;
 
-        // 3. Fetch details for these IDs concurrently, checking cache first
+        // Fetch one batch concurrently, checking the cache before making a request.
         const storyPromises = nextIds.map(id => {
           const cachedStory = this.model.getStoryFromCache(id);
           if (cachedStory) {
@@ -86,7 +94,7 @@ export default class NewsController {
           .filter(result => result.status === 'fulfilled')
           .map(result => result.value);
 
-        // 4. Filter for valid stories (not null, correct type, has URL and title)
+        // Keep only renderable stories and derive their local category.
         const validStories = stories
           .filter(story => story && story.type === 'story' && story.url && story.title)
           .map(story => ({
@@ -94,25 +102,18 @@ export default class NewsController {
             category: this._deriveCategory(story.title)
           }));
 
-        // Add valid stories to our collection
-        if (validStories.length > 0) {
-          collectedStories.push(...validStories);
-        }
-
-        const matchingStories = collectedStories.filter(story =>
-          this.model.activeFilter === 'all' || story.category === this.model.activeFilter
-        );
-        if (matchingStories.length >= storiesToDisplay) break;
+        collectedStories.push(...validStories);
       }
 
-      // Under a category filter, keep fetching until enough matching stories are found.
+      // Under a category filter, render only matches found during this click.
       const storiesForThisBatch = this.model.activeFilter === 'all'
         ? collectedStories.slice(0, storiesToDisplay)
-        : collectedStories;
+        : this._filterStories(collectedStories);
 
-      // 5. Update model and view with the collected stories
-      if (storiesForThisBatch.length > 0) {
-        this.model.addStories(storiesForThisBatch);
+      // 5. Keep every fetched story in the model so later filters can reuse it,
+      // but render only the stories matching the active filter.
+      if (collectedStories.length > 0) {
+        this.model.addStories(collectedStories);
         const storiesToRender = this._filterStories(storiesForThisBatch);
         this.view.renderStories(storiesToRender);
       }
@@ -123,9 +124,7 @@ export default class NewsController {
 
       // 7. Final check: if after all this, the main story list is still empty (e.g., first load)
       // and there are no more stories to fetch, show the no results message.
-      if (this.model.stories.length === 0 && !this.model.hasMoreStories()) {
-        this.view.toggleNoResults(true);
-      }
+      this.view.toggleNoResults(this._filterStories(this.model.stories).length === 0);
 
     } catch (error) {
       console.error('[NewsController] loadNextBatch failed:', error);

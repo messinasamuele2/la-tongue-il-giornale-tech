@@ -25,6 +25,7 @@ Il progetto è pensato per essere leggero, ordinato e facilmente estendibile, co
 - recupera le ultime news da Hacker News
 - mostra le card con autore, data, dominio e categoria
 - supporta ricerca, filtri per categoria e caricamento progressivo
+- limita a 5 batch di rete ogni clic su “Carica altre”, anche quando la categoria è rara
 - include un loader per evitare schermate vuote
 - gestisce localizzazione e formattazione delle date
 - assegna le categorie in modo deterministico in base alle parole chiave del titolo
@@ -99,6 +100,16 @@ npm run test
 
 ---
 
+## Controllo del caricamento per categoria
+
+Ogni clic su “Carica altre” esegue al massimo `MAX_FETCH_ATTEMPTS = 5` batch da 10
+ID. Se la categoria è rara, il ciclo si interrompe comunque, il loader viene
+nascosto, gli articoli già trovati vengono mostrati e il pulsante resta disponibile
+finché esistono altri ID da analizzare. Il clic successivo avvia un nuovo blocco
+limitato, mantenendo prevedibile il costo di rete.
+
+---
+
 ## Deployment
 
 L’applicazione è pronta per essere distribuita su servizi come **Netlify**, **Vercel** o **Firebase Hosting**.
@@ -111,6 +122,10 @@ Impostazioni consigliate per il deploy:
 
 Queste impostazioni sono già salvate in `netlify.toml`: Netlify deve eseguire il build nella sottocartella `tongue-app` e pubblicare la relativa cartella `dist`.
 
+La demo pubblicata è disponibile su [tongue-tech-news-demo.netlify.app](https://tongue-tech-news-demo.netlify.app/).
+
 Se il progetto viene pubblicato su GitHub Pages o un hosting diverso, aggiorna il link demo sopra con quello definitivo.
+
+Demo: <https://tongue-tech-news-demo.netlify.app/>
 
 <p align="right">(<a href="#readme-top">torna su</a>)</p>
